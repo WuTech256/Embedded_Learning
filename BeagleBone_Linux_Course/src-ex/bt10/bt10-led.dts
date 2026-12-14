@@ -1,0 +1,31 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * bt10-led.dts — LED ở P8.7 (gpio2_2) cho bài tập 10.
+ * Không nạp cùng lúc với BB-LDD-GPIO / BB-LDD-LCD (cùng dùng chân P8.7).
+ */
+/ {
+	fragment@0 {
+		target = <&am33xx_pinmux>;
+		__overlay__ {
+			bt10_led_pins: bt10_led_pins {
+				pinctrl-single,pins = <
+					0x090 0x08 0x07	/* P8.7 gpmc_advn_ale → gpio2_2, output, mode 7 */
+				>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			bt10_led {
+				compatible = "org,bt10-led";
+				pinctrl-names = "default";
+				pinctrl-0 = <&bt10_led_pins>;
+				led-gpios = <&gpio2 2 0>;	/* 0 = GPIO_ACTIVE_HIGH */
+			};
+		};
+	};
+};

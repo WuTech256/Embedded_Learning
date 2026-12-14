@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linux device driver với BeagleBone</title>
+<meta name="claude:search" content="Khóa học tương tác bằng tiếng Việt về lập trình Linux device driver và Embedded Linux (bootloader, kernel, rootfs, GPIO và I2C từ user space) trên BeagleBone Black. Có sơ đồ board, cách nối dây, nút bấm và link tải phần mềm. Người học đọc giải thích cho người mới, chạy lệnh trên một BeagleBone ảo trong trình duyệt (insmod, dmesg, /dev, sysfs, device tree, GPIO, LCD 16x2) làm trắc nghiệm, câu hỏi phỏng vấn, tự viết driver trong ô soạn code có kiểm tra tự động rồi build thật trên PC hoặc board, và đọc toàn bộ source code của repo. Giao diện ba cột: mục lục, bài học và board ảo có terminal, LED và màn hình LCD.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button type="button" class="tb" id="navbtn" aria-label="Mở mục lục">Mục lục</button>
+    <a class="brand" href="#start" style="text-decoration:none;color:inherit">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="3" width="24" height="20" rx="5" fill="#141a17"/><rect x="5" y="5" width="16" height="2" rx="1" fill="#8b7a3c"/><rect x="5" y="19" width="16" height="2" rx="1" fill="#8b7a3c"/><rect x="9" y="10" width="8" height="6" rx="1" fill="#00a862"/></svg>
+      <span>Linux device driver · BeagleBone</span>
+    </a>
+    <span class="grow"></span>
+    <div id="prog" aria-hidden="true"><i></i></div>
+    <span id="progtxt"></span>
+    <button type="button" class="tb" id="labbtn">Board ảo</button>
+  </header>
+  <div id="body">
+    <nav id="nav" aria-label="Mục lục bài học"></nav>
+    <main id="main"><article id="art"><p>Đang tải bài học…</p></article></main>
+    <aside id="lab" aria-label="BeagleBone ảo">
+      <div id="labhead">
+        <b>BeagleBone Black ảo</b>
+        <button type="button" id="bt-hw" aria-pressed="true">Phần cứng</button>
+        <button type="button" id="bt-slow" aria-pressed="false" title="Làm chậm việc gửi dữ liệu ra LCD để quan sát từng xung EN">Chậm</button>
+        <button type="button" id="bt-clear">Xóa</button>
+        <button type="button" id="bt-reboot">Khởi động lại</button>
+        <button type="button" id="bt-close" aria-label="Đóng board ảo">Đóng</button>
+      </div>
+      <div id="hw">
+        <div id="hwboard"></div>
+        <div>
+          <div class="lcdbox"><div class="lcd" id="lcd" aria-label="Màn hình LCD 16x2"></div></div>
+          <div class="pins" id="pins" aria-label="Mức logic các chân LCD"></div>
+          <p class="lcdcap">LCD 16x2 (HD44780) nối vào P8: RS=gpio2.2, RW=gpio2.7, EN=gpio2.8, D4–D7=gpio2.9–2.12. USR1/USR2 = gpio1.22/1.23.</p>
+        </div>
+      </div>
+      <div id="term" role="log" aria-live="off"></div>
+    </aside>
+  </div>
+</div>
+<script src="sim.js"></script>
+<script src="widgets.js"></script>
+<script src="figs.js"></script>
+<script src="app.js"></script>
+<script src="lessons-1.js"></script>
+<script src="lessons-2.js"></script>
+<script src="lessons-3.js"></script>
+<script src="lessons-4.js"></script>
+<script src="lessons-5.js"></script>
+<script src="exercises-data.js"></script>
+<script src="src-data.js"></script>
+<script src="src-data2.js"></script>
+<script src="exercises.js"></script>
+<script src="lessons-6.js"></script>
+<script src="roadmap.js"></script>
+</body>
+</html>
