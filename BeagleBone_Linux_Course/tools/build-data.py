@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Sinh exercises-data.js (bài tập code) và src-data.js (source repo) cho khóa học.
 
-  python3 tools/build-data.py --repo <đường dẫn clone linux-device-driver-1>
-  python3 tools/build-data.py --repo ... --test <thư mục kernel headers> --work <thư mục tạm>
+  python3 tools/build-data.py            # mặc định đọc third_party/ (đã có sẵn trong repo)
+  python3 tools/build-data.py --repo <linux-device-driver-1> --repo2 <EmbeddedLinuxBBB>
+  python3 tools/build-data.py --test <thư mục kernel headers> --work <thư mục tạm>
 
 Trong file lời giải, vùng học viên phải tự viết nằm giữa hai dòng:
     //<< TODO n: mô tả
@@ -154,8 +155,10 @@ def test(data, kdir, work):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--repo', required=True)
-    ap.add_argument('--repo2', help='clone của https://github.com/niekiran/EmbeddedLinuxBBB')
+    tp = os.path.join(ROOT, 'third_party')
+    ap.add_argument('--repo', default=os.path.join(tp, 'linux-device-driver-1'))
+    ap.add_argument('--repo2', default=os.path.join(tp, 'EmbeddedLinuxBBB'),
+                    help='bản sao của https://github.com/niekiran/EmbeddedLinuxBBB')
     ap.add_argument('--test')
     ap.add_argument('--work')
     a = ap.parse_args()
@@ -167,7 +170,7 @@ def main():
           'window.REPO_SRC = ' + json.dumps(src, ensure_ascii=False) + ';\n')
     open(os.path.join(ROOT, 'src-data.js'), 'w', encoding='utf-8').write(js)
     print(len(data), 'bài tập,', len(src), 'file source')
-    if a.repo2:
+    if os.path.isdir(a.repo2):
         src2 = repo2_files(a.repo2)
         js = ('/* Sinh tự động bởi tools/build-data.py từ https://github.com/niekiran/EmbeddedLinuxBBB (GPLv3) — đừng sửa tay. */\n'
               'window.REPO_SRC2 = ' + json.dumps(src2, ensure_ascii=False) + ';\n')

@@ -416,15 +416,92 @@ tee: period_ms: Invalid argument
 }
 ];
 
+/* ---------- lab build/chạy thật (chỉ có khi mở qua ./start.sh) ---------- */
+const LAB = { up: false };
+const labReady = /^https?:$/.test(location.protocol)
+  ? fetch('api/ping', { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && typeof j.kernel === 'string' && 'kvm' in j) Object.assign(LAB, j, { up: true }); return LAB; })
+      .catch(() => LAB)
+  : Promise.resolve(LAB);
+
+function labRender(raw, done) {
+  const lines = raw.split('\n');
+  if (!done) lines.pop();
+  const st = { phase: 'build', kernel: '', res: null, build: null, err: '', crashed: false };
+  const html = [];
+  lines.forEach(l => {
+    let m;
+    if (/^@@STEP build/.test(l)) { st.phase = 'build'; html.push('<b class="lh">Build</b>'); return; }
+    if ((m = l.match(/^@@STEP vm (.*)/))) { st.phase = 'vm'; st.kernel = m[1]; html.push('<b class="lh">Máy ảo QEMU, kernel ' + esc(m[1]) + '</b>'); return; }
+    if ((m = l.match(/^@@BUILD-OK ?(.*)/))) { st.build = true; html.push('<span class="lp">Build OK: ' + esc(m[1]) + '</span>'); return; }
+    if (/^@@BUILD-FAIL/.test(l)) { st.build = false; html.push('<span class="lf">Build lỗi</span>'); return; }
+    if ((m = l.match(/^@@RESULT pass=(\d+) fail=(\d+)( crashed)?/))) { st.res = { p: +m[1], f: +m[2] }; st.crashed = !!m[3]; return; }
+    if ((m = l.match(/^@@ERROR (.*)/))) { st.err = m[1]; html.push('<span class="lf">' + esc(m[1]) + '</span>'); return; }
+    if (/^@@/.test(l)) return;
+    const t = esc(l);
+    if (/^\[PASS\]/.test(l)) html.push('<span class="lp">' + t + '</span>');
+    else if (/^\[FAIL\]/.test(l) || /\berror\b|Oops|BUG:/.test(l)) html.push('<span class="lf">' + t + '</span>');
+    else if (/\bwarning\b/.test(l)) html.push('<span class="lw">' + t + '</span>');
+    else if (/^(\$|#|==) /.test(l)) html.push('<span class="lc">' + t + '</span>');
+    else html.push(t);
+  });
+  return { st, html: html.join('\n') };
+}
+
+async function labRun(e, code, btn, box, onPass) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Đang chạy…';
+  box.hidden = false;
+  box.innerHTML = '<p class="lab-sum">Đang build module…</p><pre class="lab-log" tabindex="0" aria-label="Log build và chạy"></pre>';
+  const sum = $('.lab-sum', box), log = $('.lab-log', box);
+  let raw = '';
+  const show = done => {
+    const { st, html } = labRender(raw, done);
+    const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.innerHTML = html;
+    if (stick || done) log.scrollTop = log.scrollHeight;
+    if (!done) { sum.textContent = st.phase === 'vm' ? 'Build xong. Đang khởi động máy ảo và chạy test…' : 'Đang build module…'; return; }
+    sum.className = 'lab-sum res';
+    if (st.err && !st.res) { sum.classList.add('no'); sum.textContent = 'Lab báo lỗi: ' + st.err; }
+    else if (st.build === false) { sum.classList.add('no'); sum.textContent = 'Build lỗi. Xem các dòng "error:" bên dưới, số dòng là của file bạn viết.'; }
+    else if (!st.res || st.crashed) { sum.classList.add('no'); sum.textContent = 'Máy ảo dừng giữa chừng: driver có thể đã làm kernel panic hoặc treo. Xem log bên dưới.'; }
+    else if (st.res.f === 0) { sum.classList.add('ok'); sum.textContent = 'Chạy thật trên kernel ' + st.kernel + ': đạt cả ' + st.res.p + '/' + st.res.p + ' test.'; onPass(); }
+    else { sum.classList.add('no'); sum.textContent = 'Chạy thật: đạt ' + st.res.p + '/' + (st.res.p + st.res.f) + ' test. Xem các dòng [FAIL] bên dưới.'; }
+  };
+  try {
+    const r = await fetch('api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: e.id, code }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'HTTP ' + r.status); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      raw += dec.decode(value, { stream: true });
+      show(false);
+    }
+  } catch (err) {
+    raw += '\n@@ERROR ' + ((err && err.message) || err) + ' (cửa sổ chạy start.sh còn mở không?)\n';
+  }
+  show(true);
+  btn.disabled = false;
+  btn.textContent = label;
+}
+
+function labNote(e) {
+  return '<div class="lab-note box note"><p class="bt">Cách 1: bấm nút ngay trên trang</p>' +
+    '<p class="lab-on" hidden>Lab đang chạy. Nút <b>Build và chạy thật</b> ở trên build <code>' + esc(EXS[e.id] ? EXS[e.id].edit : '') + '</code> bằng gcc và kernel headers thật, khởi động một máy ảo QEMU chạy đúng kernel đó, <code>insmod</code> module của bạn rồi tự chạy các bước như mục "Chạy thử" bên dưới.' + (e.id === 'bt10' ? ' Máy ảo PC không có GPIO của BBB nên bài này chỉ kiểm tra build, nạp và gỡ module.' : '') + '</p>' +
+    '<p class="lab-off">Nút <b>Build và chạy thật</b> hiện ra khi bạn mở khóa học qua lab: trong thư mục khóa học chạy <code>./start.sh</code> (Linux, macOS) hoặc nhấp đúp <code>start.bat</code> (Windows). Cần Docker. Không muốn cài gì thì mở repo trên GitHub Codespaces. Xem <a href="#bt-intro">trang mở đầu bài tập</a>.</p></div>';
+}
+
 /* ---------- giao diện một bài tập ---------- */
 function exHTML(e) {
   const d = EXS[e.id];
   if (!d) return warn('Thiếu dữ liệu', '<p>Không tải được exercises-data.js.</p>');
   const refL = window.LESSONS.find(l => l.id === e.ref);
-  const pass = (load()._pass || {})[e.id];
+  const pass = (load()._pass || {})[e.id], real = (load()._real || {})[e.id];
   return '<div class="ex-meta"><span>Mức: <b>' + e.level + '</b></span><span>Thời gian: ~' + e.time + '</span>' +
     (refL ? '<span>Bài học liên quan: <a href="#' + refL.id + '">' + esc(refL.title) + '</a></span>' : '') +
-    '<span class="ex-st' + (pass ? ' ok' : '') + '">' + (pass ? 'Đã qua kiểm tra' : 'Chưa làm xong') + '</span></div>' +
+    '<span class="ex-st' + (pass || real ? ' ok' : '') + '">' + (real ? 'Đã chạy thật' : pass ? 'Đã qua kiểm tra' : 'Chưa làm xong') + '</span></div>' +
     '<h2>Đề bài</h2>' + e.goal +
     '<p class="wt" style="margin-top:14px">Bạn sẽ luyện</p><ul>' + e.learn.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
     '<h2>Viết code</h2><p>Điền vào các chỗ <code>/* TODO … */</code> trong <code>' + d.edit + '</code>. Code tự lưu trong trình duyệt. Tab chèn ký tự tab; nhấn <kbd>Esc</kbd> rồi <kbd>Tab</kbd> để rời ô soạn thảo.</p>' +
@@ -432,14 +509,16 @@ function exHTML(e) {
       '<div class="ex-tabs">' + d.files.map((f, i) => '<button type="button" data-f="' + i + '" class="' + (i ? '' : 'sel') + '">' + esc(f.name) + (f.edit ? ' <small>bạn viết</small>' : ' <small>cho sẵn</small>') + '</button>').join('') + '<button type="button" data-f="mk">Makefile <small>cho sẵn</small></button></div>' +
       '<div class="ed"><pre aria-hidden="true"><code></code></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Soạn ' + esc(d.edit) + '"></textarea></div>' +
       '<div class="ex-ro" hidden></div>' +
-      '<div class="row ex-btns"><button type="button" class="btn" data-a="check">Kiểm tra</button><button type="button" class="btn alt" data-a="hint">Gợi ý (' + e.hints.length + ')</button><button type="button" class="btn alt" data-a="sol">Xem lời giải</button><button type="button" class="btn alt" data-a="copy">Copy code</button><button type="button" class="btn alt" data-a="cmd">Copy lệnh tạo thư mục bài tập</button><button type="button" class="btn alt" data-a="vb">Tạo file trên board ảo</button><button type="button" class="btn alt" data-a="reset">Làm lại từ đầu</button></div>' +
+      '<div class="row ex-btns"><button type="button" class="btn" data-a="real" hidden>Build và chạy thật</button><button type="button" class="btn" data-a="check">Kiểm tra</button><button type="button" class="btn alt" data-a="hint">Gợi ý (' + e.hints.length + ')</button><button type="button" class="btn alt" data-a="sol">Xem lời giải</button><button type="button" class="btn alt" data-a="copy">Copy code</button><button type="button" class="btn alt" data-a="cmd">Copy lệnh tạo thư mục bài tập</button><button type="button" class="btn alt" data-a="vb">Tạo file trên board ảo</button><button type="button" class="btn alt" data-a="reset">Làm lại từ đầu</button></div>' +
       fallbackBox +
       '<div class="ex-out" aria-live="polite"></div>' +
+      '<div class="lab-out" aria-live="polite" hidden></div>' +
       '<div class="ex-hints"></div>' +
       '<div class="ex-sol" hidden></div>' +
     '</div>' +
     note('Kiểm tra tự động xem gì?', '<p>Nút "Kiểm tra" đọc code của bạn và dò các ý chính (đúng hàm, đúng chỗ, đủ bước xử lý lỗi). Nó <b>không biên dịch</b> code: cách viết khác lời giải vẫn có thể đúng, và qua kiểm tra chưa chắc đã build được. Bước quyết định là build và chạy thật ở dưới.</p>') +
-    '<h2>Build và chạy thật</h2><p>Bấm "Copy lệnh tạo thư mục bài tập", dán vào terminal của PC Linux (hoặc BBB): lệnh tạo thư mục <code>~/ldd-bt/' + e.id + '</code> chứa code hiện tại của bạn, các file cho sẵn và Makefile, rồi chạy <code>make</code>. Sau đó:</p>' +
+    '<h2>Build và chạy thật</h2>' + labNote(e) +
+    '<p><b>Cách 2: tự làm trên PC Linux hoặc BBB.</b> Bấm "Copy lệnh tạo thư mục bài tập", dán vào terminal. Lệnh tạo thư mục <code>~/ldd-bt/' + e.id + '</code> chứa code hiện tại của bạn, các file cho sẵn và Makefile, rồi chạy <code>make</code>. Sau đó:</p>' +
     sh(e.run, 'Chạy thử') + code(e.expect, 'Kết quả mong đợi', 'text') +
     (e.board ? board(e.board, 'Trên BBB') : '');
 }
@@ -480,13 +559,26 @@ function bindEx(root, e) {
     ro.innerHTML = H.code(f.text, f.name + ' (chỉ xem)', lang);
   }));
 
+  const realBtn = $('[data-a="real"]', box), labBox = $('.lab-out', box);
+  labReady.then(L => {
+    if (!L.up) return;
+    realBtn.hidden = false;
+    $$('.lab-on', root).forEach(x => { x.hidden = false; });
+    $$('.lab-off', root).forEach(x => { x.hidden = true; });
+  });
   const hintsBox = $('.ex-hints', box), solBox = $('.ex-sol', box);
   let nh = 0, resetArm = 0;
   box.addEventListener('click', ev => {
     const b = ev.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
-    if (a === 'check') {
+    if (a === 'real') {
+      labRun(e, ta.value, b, labBox, () => {
+        const p = load()._real || {}; p[e.id] = true; put('_real', p);
+        const st = $('.ex-st', root); if (st) { st.textContent = 'Đã chạy thật'; st.classList.add('ok'); }
+        if (window.markDone) window.markDone(e.id);
+      });
+    } else if (a === 'check') {
       const res = runChecks(e, ta.value);
       const ok = res.filter(r => r.ok).length;
       const all = ok === res.length;
@@ -540,34 +632,51 @@ window.SIM.checkSource = (name, text) => {
 
 /* ---------- trang mở đầu Phần 9 ---------- */
 function introHTML() {
-  const pass = load()._pass || {};
+  const pass = load()._pass || {}, real = load()._real || {};
   return `
 <p>Mười bài tập này bắt bạn <b>tự viết</b> những phần cốt lõi của driver, theo đúng thứ tự của khóa học. Mỗi bài cho sẵn khung code (biên dịch được ngay), bạn điền vào các chỗ <code>/* TODO */</code>.</p>
 ${steps([
   'Đọc đề bài và viết code ngay trên trang (code tự lưu trong trình duyệt).',
   'Bấm <b>Kiểm tra</b> để xem đã đủ các ý chính chưa. Bí thì mở <b>Gợi ý</b> từng cái một; cuối cùng mới xem lời giải.',
-  'Bấm <b>Copy lệnh tạo thư mục bài tập</b>, dán vào terminal Linux: lệnh tạo sẵn thư mục chứa code của bạn, file cho sẵn, Makefile, rồi chạy <code>make</code>. Chưa có máy Linux? Bấm <b>Tạo file trên board ảo</b> để thử quy trình <code>cd</code>, <code>ls</code>, <code>nano</code>, <code>make</code> ngay trên trang (board ảo chỉ kiểm tra code, không biên dịch thật).',
-  '<code>sudo insmod</code>, thử theo mục "Chạy thử", so với "Kết quả mong đợi".'
+  'Bấm <b>Build và chạy thật</b> (có khi mở khóa học qua lab, xem dưới): code được build thành <code>.ko</code> thật, nạp vào một máy ảo Linux và chạy test tự động, kết quả hiện ngay dưới ô code.',
+  'Không dùng lab: bấm <b>Copy lệnh tạo thư mục bài tập</b>, dán vào terminal Linux rồi <code>sudo insmod</code> theo mục "Chạy thử". Hoặc bấm <b>Tạo file trên board ảo</b> để tập quy trình <code>cd</code>, <code>ls</code>, <code>nano</code>, <code>make</code> (board ảo chỉ kiểm tra code, không biên dịch).'
 ])}
-<h2>Chuẩn bị máy để build</h2>
-<p>BT01–BT09 chạy được trên <b>PC Linux</b> (không cần board), BT10 cần BBB. Cùng một code và Makefile build được ở cả hai nơi vì Makefile dùng headers của kernel đang chạy.</p>
+<h2>Cách 1: lab build và chạy thật, ít thao tác nhất</h2>
+<p>Repo đã có sẵn mọi thứ: khóa học, code gốc của 2 repo tham khảo (thư mục <code>third_party/</code>) và lab. Lab là một container Docker chứa gcc, kernel headers và QEMU. Mỗi lần bấm nút, lab build module của bạn, khởi động một máy ảo chạy đúng kernel đó (Debian 13, kernel 6.12), <code>insmod</code> rồi tự chạy test. Driver có lỗi làm kernel treo thì chỉ máy ảo treo, máy bạn không sao.</p>
+${table(['Máy bạn', 'Cài một lần', 'Mỗi lần học'], [
+  ['Windows 10/11', '<a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a> (dùng WSL2, trình cài tự bật), <a href="https://git-scm.com/download/win">Git for Windows</a>', 'Mở Docker Desktop, nhấp đúp <code>start.bat</code> trong thư mục <code>BeagleBone_Linux_Course</code>'],
+  ['macOS (Intel, Apple Silicon)', '<a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a>', '<code>./start.sh</code> trong Terminal'],
+  ['Linux', '<a href="https://docs.docker.com/engine/install/">Docker Engine</a>, thêm user vào nhóm <code>docker</code>', '<code>./start.sh</code>'],
+  ['Không muốn cài gì', 'Tài khoản GitHub', 'Trên trang repo: <b>Code → Codespaces → Create codespace</b>. Lab tự chạy, cổng 8000 tự mở trong trình duyệt.']
+])}
+${sh(String.raw`git clone https://github.com/WuTech256/Embedded_Learning.git
+cd Embedded_Learning/BeagleBone_Linux_Course
+./start.sh            # Windows: start.bat
+# lần đầu tải image khoảng 400 MB, sau đó trình duyệt tự mở http://localhost:8000`, 'Lần đầu')}
+${table(['Lưu ý', 'Chi tiết'], [
+  ['Tốc độ', 'Linux có KVM: mỗi lần chạy khoảng 5–15 giây. Windows/macOS (không có KVM trong Docker): máy ảo chạy giả lập, chậm hơn, khoảng 20–60 giây.'],
+  ['Dùng từ terminal', '<code>./start.sh test bt03 ~/ldd-bt/bt03</code> chạy test với code trong thư mục của bạn; <code>./start.sh shell ~/ldd-bt/bt03</code> mở shell trong máy ảo để tự <code>insmod</code>, <code>cat /dev/…</code>.'],
+  ['BT10', 'Cần GPIO thật của BBB. Lab chỉ kiểm tra build, nạp và gỡ module.'],
+  ['Kernel mới', 'Code đã kèm macro tương thích cho các thay đổi của kernel 6.4 (<code>class_create</code>) và 6.11 (<code>.remove</code> trả về void), build được từ kernel 5.10 tới 6.x.']
+])}
+<h2>Cách 2: tự build trên PC Linux hoặc BBB</h2>
+<p>BT01–BT09 chạy được trên PC Linux, BT10 cần BBB. Cùng một code và Makefile build được ở cả hai nơi vì Makefile dùng headers của kernel đang chạy.</p>
 ${sh(String.raw`# Ubuntu / Debian trên PC (máy thật hoặc máy ảo), hoặc trên BBB
 sudo apt update
 sudo apt install -y build-essential linux-headers-$(uname -r) kmod
 ls /lib/modules/$(uname -r)/build      # phải tồn tại`, 'Cài công cụ')}
 ${table(['Lưu ý', 'Chi tiết'], [
-  ['Nên dùng máy ảo', 'Lỗi trong driver có thể làm treo cả hệ điều hành. Dùng Ubuntu trong VirtualBox/VMware/UTM và chụp snapshot trước khi thử là an toàn nhất.'],
-  ['Secure Boot', 'PC bật Secure Boot sẽ từ chối module chưa ký: <code>insmod: ERROR: … Key was rejected by service</code>. Tắt Secure Boot (hoặc dùng máy ảo, thường không bật) hoặc tự ký module bằng mokutil.'],
-  ['WSL2 trên Windows', 'Không khuyên dùng: kernel của WSL2 không có gói headers, phải tự build kernel mới nạp module được. Dùng máy ảo Ubuntu dễ hơn nhiều.'],
-  ['Kernel mới', 'Code đã kèm macro tương thích cho các thay đổi của kernel 6.4 (<code>class_create</code>) và 6.11 (<code>.remove</code> trả về void), build được từ kernel 5.10 tới 6.x.'],
+  ['Nên dùng máy ảo', 'Lỗi trong driver có thể làm treo cả hệ điều hành. Dùng Ubuntu trong VirtualBox/VMware/UTM và chụp snapshot trước khi thử.'],
+  ['Secure Boot', 'PC bật Secure Boot sẽ từ chối module chưa ký: <code>insmod: ERROR: … Key was rejected by service</code>. Tắt Secure Boot, dùng máy ảo, hoặc tự ký module bằng mokutil.'],
+  ['WSL2', 'Kernel của WSL2 không có gói headers nên khó tự nạp module. Trên Windows hãy dùng Cách 1 (start.bat): lab mang kernel riêng trong máy ảo.'],
   ['Cảnh báo khi build bản khởi đầu', 'Bình thường: các biến, hàm chưa dùng vì bạn chưa điền TODO. Lời giải build không có cảnh báo.']
 ])}
 <h2>Danh sách bài tập</h2>
 ${table(['', 'Bài', 'Mức', 'Bài học liên quan', 'Trạng thái'], EX.map((e, i) => {
   const L = window.LESSONS.find(l => l.id === e.ref);
-  return [String(i + 1), '<a href="#' + e.id + '">' + esc(e.title) + '</a>', e.level, L ? '<a href="#' + L.id + '">' + esc(L.title) + '</a>' : '', pass[e.id] ? '<span class="ex-st ok">Đã qua kiểm tra</span>' : '<span class="ex-st">Chưa xong</span>'];
+  return [String(i + 1), '<a href="#' + e.id + '">' + esc(e.title) + '</a>', e.level, L ? '<a href="#' + L.id + '">' + esc(L.title) + '</a>' : '', real[e.id] ? '<span class="ex-st ok">Đã chạy thật</span>' : pass[e.id] ? '<span class="ex-st ok">Đã qua kiểm tra</span>' : '<span class="ex-st">Chưa xong</span>'];
 }))}
-${note('Muốn đọc code gốc của khóa học?', '<p>Trang <a href="#source">Source code của repo</a> có toàn bộ file trong repo <code>linux-device-driver-1</code>: driver 001 → 008, dts, overlay, script.</p>')}
+${note('Muốn đọc code gốc của khóa học?', '<p>Trang <a href="#source">Source code của repo</a> có toàn bộ file text của 2 repo <code>linux-device-driver-1</code> và <code>EmbeddedLinuxBBB</code>. Bản đầy đủ (kèm datasheet) nằm sẵn trong thư mục <code>third_party/</code> của repo, không cần clone thêm.</p>')}
 `;
 }
 

@@ -434,8 +434,9 @@ ${table(['Script', 'Làm gì khi start', 'Ghi chú'], [
   ['S50sshd', 'Tạo khóa host (<code>ssh-keygen -A</code>) rồi chạy <code>sshd</code>', 'Cần OpenSSH hoặc Dropbear trong rootfs']
 ])}
 ${sh(String.raw`cd ~/bbb/rootfs
-cp ~/src/EmbeddedLinuxBBB/scripts/etc/init.d/S0* etc/init.d/        # sau khi git clone repo vào ~/src
-cp ~/src/EmbeddedLinuxBBB/scripts/etc/init.d/S40network etc/init.d/
+E=~/src/Embedded_Learning/BeagleBone_Linux_Course/third_party/EmbeddedLinuxBBB   # repo khóa học clone vào ~/src
+cp $E/scripts/etc/init.d/S0* etc/init.d/
+cp $E/scripts/etc/init.d/S40network etc/init.d/
 chmod +x etc/init.d/S*
 mkdir -p etc/network
 cat > etc/network/interfaces <<'EOF'

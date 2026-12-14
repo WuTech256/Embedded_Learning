@@ -27,7 +27,8 @@ int main(void)
 		return 1;
 	}
 	lseek(fd, 0, SEEK_SET);
-	read(fd, buf, 8);
+	if (read(fd, buf, 8) < 0)
+		perror("read");
 	printf("after FILL  = \"%s\"\n", buf);
 
 	if (ioctl(fd, BT04_CLEAR) < 0) {
@@ -35,7 +36,8 @@ int main(void)
 		return 1;
 	}
 	lseek(fd, 0, SEEK_SET);
-	read(fd, buf, 8);
+	if (read(fd, buf, 8) < 0)
+		perror("read");
 	printf("after CLEAR = %d %d %d ...\n", buf[0], buf[1], buf[2]);
 
 	if (ioctl(fd, _IO(BT04_MAGIC, 9)) < 0)

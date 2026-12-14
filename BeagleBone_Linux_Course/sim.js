@@ -1743,7 +1743,7 @@ CMDS.make = (a, c) => {
     r.filter(x => !x.ok).forEach(x => c.err('    chưa đạt: ' + x.t));
     if (ok < r.length) rc = 2;
   });
-  c.hint('Board ảo không có trình biên dịch C thật: lệnh make ở đây chỉ chạy kiểm tra tĩnh của bài tập, không tạo ra file .ko. Build thật trên PC Linux hoặc BBB.');
+  c.hint('Board ảo không có trình biên dịch C thật: lệnh make ở đây chỉ chạy kiểm tra tĩnh của bài tập, không tạo ra file .ko. Muốn build và nạp thật: mở khóa học bằng ./start.sh (hoặc start.bat) rồi bấm "Build và chạy thật" ở trang bài tập, hoặc build trên PC Linux/BBB.');
   return rc;
 };
 CMDS.gcc = (a, c) => { c.err('gcc: board ảo không có trình biên dịch C.'); c.hint('Trên PC/BBB thật: sudo apt install build-essential, rồi gcc file.c -o file'); return 1; };

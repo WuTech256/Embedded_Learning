@@ -188,7 +188,7 @@ ${table(['Cần gì', 'Tải ở đâu', 'Ghi chú'], [
   ['Ubuntu cho PC hoặc máy ảo', '<a href="https://ubuntu.com/download/desktop" target="_blank" rel="noopener">ubuntu.com/download/desktop</a>', 'Bản LTS 24.04 (hoặc 22.04)'],
   ['Trình soạn code', '<a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VS Code</a>', 'Thêm extension "Remote - SSH" để mở thư mục trên BBB và sửa trực tiếp'],
   ['Git (Windows)', '<a href="https://git-scm.com/downloads" target="_blank" rel="noopener">git-scm.com</a>', 'Linux: <code>sudo apt install git</code>'],
-  ['Code của khóa học', '<a href="https://github.com/niekiran/linux-device-driver-1" target="_blank" rel="noopener">linux-device-driver-1</a> · <a href="https://github.com/niekiran/EmbeddedLinuxBBB" target="_blank" rel="noopener">EmbeddedLinuxBBB</a>', 'Xem trực tiếp trong trang <a href="#source">Source code</a>'],
+  ['Code của khóa học', '<a href="https://github.com/niekiran/linux-device-driver-1" target="_blank" rel="noopener">linux-device-driver-1</a> · <a href="https://github.com/niekiran/EmbeddedLinuxBBB" target="_blank" rel="noopener">EmbeddedLinuxBBB</a>', 'Đã có sẵn trong thư mục <code>third_party/</code> của repo khóa học, không cần clone riêng. Xem trực tiếp ở trang <a href="#source">Source code</a>'],
   ['Tài liệu BBB (sơ đồ, pinout, schematic)', '<a href="https://docs.beagleboard.org/boards/beaglebone/black/" target="_blank" rel="noopener">docs.beagleboard.org</a>', 'Ảnh thật của board, bảng chân P8/P9'],
   ['Tài liệu chip AM335x', '<a href="https://www.ti.com/product/AM3358#tech-docs" target="_blank" rel="noopener">ti.com/product/AM3358</a>', 'Datasheet và Technical Reference Manual (TRM). Repo EmbeddedLinuxBBB có sẵn bản PDF'],
   ['Tra cứu code kernel', '<a href="https://elixir.bootlin.com/linux/latest/source" target="_blank" rel="noopener">elixir.bootlin.com</a> · <a href="https://docs.kernel.org/driver-api/" target="_blank" rel="noopener">docs.kernel.org</a>', 'Tìm định nghĩa hàm, struct theo từng phiên bản kernel']
@@ -196,10 +196,10 @@ ${table(['Cần gì', 'Tải ở đâu', 'Ghi chú'], [
 <p>Tất cả link được gom thêm ở trang <a href="#links">Link tải và tài liệu</a>.</p>
 
 <h2 id="s-noboard">Chưa có board thì làm gì?</h2>
-${pc(`<p>Các bài kernel module và character driver (hello world, char driver, nhiều thiết bị) và platform driver tự đăng ký device <b>chạy được trên PC Linux</b>, vì không đụng tới phần cứng BBB:</p>${sh(String.raw`sudo apt update
+${pc(`<p>Các bài kernel module và character driver (hello world, char driver, nhiều thiết bị) và platform driver tự đăng ký device <b>chạy được trên PC</b>, vì không đụng tới phần cứng BBB. Cách ít thao tác nhất là lab đi kèm repo: chạy <code>./start.sh</code> (Windows: <code>start.bat</code>, cần Docker), các bài tập có nút <b>Build và chạy thật</b> build module rồi nạp vào một máy ảo Linux. Chi tiết ở <a href="#bt-intro">trang mở đầu bài tập</a>.</p><p>Muốn tự làm trên PC Linux:</p>${sh(String.raw`sudo apt update
 sudo apt install -y build-essential linux-headers-$(uname -r) git
-git clone https://github.com/niekiran/linux-device-driver-1.git
-cd linux-device-driver-1/custom_drivers/001hello_world
+git clone https://github.com/WuTech256/Embedded_Learning.git
+cd Embedded_Learning/BeagleBone_Linux_Course/third_party/linux-device-driver-1/custom_drivers/001hello_world
 make host                 # build theo kernel đang chạy trên PC
 sudo insmod main.ko
 sudo dmesg | tail -n 2
@@ -247,7 +247,7 @@ cp notes.txt notes.bak    # chép
 mv notes.bak old.txt      # đổi tên hoặc di chuyển
 rm old.txt                # xóa file (không có thùng rác!)
 rm -r ~/ldd/tmp           # xóa cả thư mục, cẩn thận`, 'Trên máy thật')}
-<p>Gợi ý tổ chức: <code>~/ldd/</code> chứa code của bạn (mỗi bài một thư mục), <code>~/src/</code> chứa repo clone về (<code>git clone https://github.com/niekiran/linux-device-driver-1.git</code>).</p>
+<p>Gợi ý tổ chức: <code>~/ldd/</code> chứa code của bạn (mỗi bài một thư mục), <code>~/src/</code> chứa repo khóa học (<code>git clone https://github.com/WuTech256/Embedded_Learning.git</code>, code gốc nằm trong <code>third_party/</code>).</p>
 
 <h2 id="fi-nano">2. Soạn file bằng nano</h2>
 <p><code>nano</code> là trình soạn thảo trong terminal dễ dùng nhất, có sẵn trên Ubuntu và image Debian của BBB. Gõ <code>nano hello.c</code>: file chưa có thì nano tạo mới khi bạn lưu.</p>
@@ -329,7 +329,7 @@ rsync -av --exclude '*.o' --exclude '*.ko' ~/ldd/ debian@192.168.7.2:~/ldd/
 
 # hoặc lấy thẳng repo trên board (board cần Internet)
 ssh debian@192.168.7.2
-git clone https://github.com/niekiran/linux-device-driver-1.git`, 'Trên máy thật')}
+git clone --depth 1 https://github.com/WuTech256/Embedded_Learning.git`, 'Trên máy thật')}
 <p>Trên Windows muốn kéo thả bằng chuột: dùng <a href="https://winscp.net/" target="_blank" rel="noopener">WinSCP</a>, giao thức SFTP, host <code>192.168.7.2</code>, user <code>debian</code>.</p>
 
 <h2 id="fi-sim">7. Làm thử trên board ảo</h2>

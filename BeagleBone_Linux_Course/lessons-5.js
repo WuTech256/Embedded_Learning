@@ -201,7 +201,8 @@ ls -l /lib/modules/$(uname -r)/build      # phải là link tới /usr/src/linux
 
 <h2>Bước 2: Lấy code của khóa học</h2>
 ${sh(String.raw`cd ~
-git clone https://github.com/niekiran/linux-device-driver-1.git ldd
+git clone --depth 1 https://github.com/WuTech256/Embedded_Learning.git
+ln -s ~/Embedded_Learning/BeagleBone_Linux_Course/third_party/linux-device-driver-1 ~/ldd   # đường dẫn ngắn cho các lệnh bên dưới
 ls ldd/custom_drivers`)}
 
 <h2>Bước 3: Build và chạy hello world</h2>

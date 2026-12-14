@@ -1,0 +1,23 @@
+#!/bin/busybox sh
+# init của máy ảo lab: chạy trong initramfs, PID 1.
+/bin/busybox mkdir -p /proc /sys /dev /tmp /sbin /usr/bin /usr/sbin
+/bin/busybox --install -s
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /tmp
+dmesg -c >/dev/null
+echo "@@LAB-BOOT-OK $(uname -r)"
+cd /lab
+if [ -f /lab/test.sh ]; then
+	sh /lab/test.sh
+	echo "@@LAB-DONE"
+else
+	echo
+	echo "Máy ảo lab: kernel $(uname -r). Module ở /lab, công cụ: /lab/fio. Gõ poweroff để thoát."
+	ls -l /lab
+	if busybox --list | grep -qx cttyhack; then setsid cttyhack sh -l; else sh -l; fi
+fi
+sync
+poweroff -f

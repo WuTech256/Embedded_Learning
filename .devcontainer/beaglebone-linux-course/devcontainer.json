@@ -1,0 +1,13 @@
+{
+  "name": "BeagleBone Linux Course (lab build/chạy driver)",
+  "build": {
+    "dockerfile": "../../BeagleBone_Linux_Course/lab/Dockerfile",
+    "context": "../../BeagleBone_Linux_Course/lab"
+  },
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Khóa học", "onAutoForward": "openBrowser" }
+  },
+  "postAttachCommand": "cd BeagleBone_Linux_Course && python3 lab/server.py --host 0.0.0.0 --port 8000",
+  "hostRequirements": { "cpus": 2, "memory": "4gb" }
+}
